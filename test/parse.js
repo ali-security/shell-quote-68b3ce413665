@@ -42,3 +42,25 @@ test('parse shell commands', function (t) {
 
 	t.end();
 });
+
+test('parse stays linear in token count (GHSA-395f-4hp3-45gv)', function (t) {
+	// the old concat-in-reduce finalizer was O(n^2): this many tokens took
+	// ~minutes, so under the unfixed code this test hangs rather than passes
+	var n = 2e5;
+	var input = new Array(n + 1).join('x '); // avoid String#repeat for old engines
+	var start = new Date().getTime();
+
+	var words = parse(input);
+	t.equal(words.length, n, 'every token is returned');
+	t.equal(words[0], 'x', 'first token is correct');
+	t.equal(words[n - 1], 'x', 'last token is correct');
+
+	var withEnv = parse(input, function () { return 'v'; });
+	t.equal(withEnv.length, n, 'env-function path returns every token');
+
+	// generous bound: linear parsing takes well under a second here, the quadratic one takes minutes
+	var elapsed = new Date().getTime() - start;
+	t.ok(elapsed < 30000, 'parses ' + n + ' tokens without quadratic slowdown (' + elapsed + 'ms)');
+
+	t.end();
+});
